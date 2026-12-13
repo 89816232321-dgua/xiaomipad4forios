@@ -6,16 +6,6 @@
 过程记录不放在这里：逐轮的取证、推翻与判读在 [`notes/development-log.md`](notes/development-log.md)
 （`§RoundNNN`），每轮摘要见 [`REPORT.md`](REPORT.md)，结构化记录见 [`porting.toml`](porting.toml)。
 
-## 仓库结构
-
-| 路径 | 内容 |
-| --- | --- |
-| `porting.toml` | 按子系统记录输入、发现、证据与完成判据 |
-| `board.toml` | 设备配置、组件选择、启动参数、payload 标题 |
-| `drivers/` | 板级驱动（见下表） |
-| `patches/xnu/` | 板级 XNU 补丁序列（`series` 决定顺序） |
-| `scripts/` | 构建、门禁、测试、上机脚本 |
-| `notes/` | 记录、源码归档（`notes/sources/`）、施工图 |
 
 ## 驱动
 
@@ -66,41 +56,5 @@
 | 短行行首胶合 | 前一条无换行时粘住下一行行首 | 与切尾分开处置，未修 |
 | GFX 轨归 CPR/固件侧 | AP 写不动 CTRL/PDN，a5xx 无 GMU 可照搬 | GPU 线停在此处 |
 
-## 构建
 
-需要 UniXNU 检出（`../UniXNU`）与 `mu-clover` 检出（`{uefi}/Common/Mu`、`Silicon/Qualcomm`、
-`Silicium-ACPI` 三个包路径只有它有；旧的 `uefi-clover` 是半成品）。
 
-```sh
-# 内核
-python3.13 ./unixnu build kernel --device ../UniXNU-clover
-
-# r430 起的 air-init 内核：基仓 scripts/build-xnu-4k-baseline.sh 需要
-# patches/xnu-clover/build-xnu-air-init-owner-patched.patch 的逃生键
-# (XNU_NATIVE_AIR_INIT_OWNER_PATCHED=1)；本板的 owner 挂载在 board 补丁里按翻译单元强开。
-
-# AMFI 补丁 + 归一化 + payload
-python3 ../UniXNU-clover/scripts/patch-clover-amfi.py <kernel> <out>
-python3 ../UniXNU-clover/scripts/normalize-kernel-macho.py <amfi>
-python3.13 ./unixnu build payload --device ../UniXNU-clover --unique-chip-id 81ffcaaa \
-  --uefi ../mu-clover --kernel <normalized> \
-  --data-ramdisk ../UniXNU-clover/build/clover-root/launchd.macho \
-  --trust-cache ../UniXNU-clover/build/clover-trust/trustcache.bundle
-```
-
-## 门禁与测试
-
-```sh
-python3.13 scripts/verify-clover-payload.py <payload>   # payload 逐项校验
-python3.13 scripts/test-clover-gpu.py                   # GPU 决策层 host 测试
-python3.13 scripts/test-clover-input.py                 # 输入决策层 host 测试
-```
-
-## 上机
-
-```sh
-scripts/run-clover-unattended.sh --serial 81ffcaaa --flash-cache <payload.img> --boot-after-flash
-```
-
-脚本负责落回（TWRP / fastboot / EDL / Sahara 四类）与读数回传；启动参数以 `board.toml` 的
-`[payload].kernel_args` 为准。
